@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>لعبة القيم الرمضانية</title>
+  <style>
+    :root{--bg:#0e1220;--panel:#0b0f1a;--text:#ffffff;--accent:#f5d061;--muted:#c9cbd1;--panel2:#141a2a}
+    *{box-sizing:border-box}
+    html,body{height:100%}
+    body{margin:0;background:linear-gradient(180deg,#0e1220 0%,#0a0f19 100%);color:var(--text);font-family:system-ui,-apple-system,Segoe UI,Roboto,Ubuntu,Cantarell,Noto Sans,sans-serif;display:flex;align-items:center;justify-content:center}
+    .wrap{width:min(920px,96vw);padding:20px}
+    .hud{display:flex;align-items:center;justify-content:space-between;background:rgba(20,26,42,.6);backdrop-filter:blur(6px);border:1px solid rgba(245,208,97,.25);border-radius:14px;padding:12px 16px;margin-bottom:12px}
+    .hud .stats{display:flex;gap:16px;align-items:center}
+    .badge{display:inline-flex;align-items:center;gap:8px;padding:6px 10px;border-radius:999px;background:var(--panel2);border:1px solid rgba(245,208,97,.3);font-weight:700}
+    .best{color:#fde68a;border-color:rgba(253,230,138,.4);background:rgba(253,230,138,.1)}
+    .controls{display:flex;gap:8px}
+    .btn{border:none;background:var(--panel2);color:var(--text);padding:10px 14px;border-radius:10px;border:1px solid rgba(245,208,97,.25);cursor:pointer;font-weight:700;transition:.15s}
+    .btn:hover{transform:translateY(-1px);box-shadow:0 4px 16px rgba(0,0,0,.25)}
+    .board{position:relative;border:1px solid rgba(245,208,97,.25);border-radius:16px;padding:12px;background:radial-gradient(1000px 300px at 50% -100px,rgba(245,208,97,.12),transparent 60%),linear-gradient(180deg,#0b1220 0%,#0a0f1a 100%)}
+    .mode{display:none}
+    .mode.active{display:block}
+    .merge-wrap{display:grid;grid-template-rows:auto 1fr;gap:10px;height:70vh;min-height:460px}
+    .merge-hud{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+    .board-merge{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;background:linear-gradient(180deg,rgba(20,26,42,.8),rgba(15,23,42,.9));border:1px solid rgba(245,208,97,.25);border-radius:12px;padding:10px;height:100%}
+    .cell{border-radius:10px;background:var(--panel2);border:1px solid rgba(245,208,97,.2);display:flex;align-items:center;justify-content:center;font-weight:800;font-size:22px}
+    .cell.hero{outline:2px solid rgba(245,208,97,.6);box-shadow:inset 0 0 12px rgba(245,208,97,.35)}
+    .cell.target{border-style:dashed;background:linear-gradient(135deg,#fff,#f5d061);color:#0b0f19}
+    .toast{position:absolute;inset:auto 12px 12px auto;background:rgba(15,23,42,.9);border:1px solid rgba(245,208,97,.25);border-radius:10px;padding:8px 12px;color:#fff;display:none}
+    .toast.show{display:block}
+    .match-wrap{display:grid;grid-template-rows:auto 1fr;gap:10px;height:70vh;min-height:460px}
+    .match-hud{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+    .match-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;background:linear-gradient(180deg,rgba(20,26,42,.8),rgba(15,23,42,.9));border:1px solid rgba(245,208,97,.25);border-radius:12px;padding:10px;height:100%}
+    .card-tile{position:relative;height:100%;min-height:80px;border:1px solid rgba(245,208,97,.25);border-radius:12px;perspective:800px;cursor:pointer}
+    .face{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;border-radius:12px;backface-visibility:hidden;transition:transform .4s}
+    .front{background:var(--panel2);color:#fff;border:1px solid rgba(245,208,97,.2)}
+    .back{background:linear-gradient(135deg,#f5d061,#fff);color:#0b0f19;border:1px solid rgba(245,208,97,.6);transform:rotateY(180deg);font-weight:900}
+    .flipped .front{transform:rotateY(180deg)}
+    .flipped .back{transform:rotateY(360deg)}
+    @media (max-width:640px){.hud{flex-direction:column;align-items:stretch;gap:10px}.controls{justify-content:space-between}}
+    .intro{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:radial-gradient(800px 200px at 50% -50px,rgba(245,208,97,.15),transparent 70%),linear-gradient(180deg,#0e1220 0%,#0a0f19 100%);z-index:1000}
+    .intro-card{text-align:center;background:rgba(15,23,42,.85);border:1px solid rgba(245,208,97,.3);border-radius:16px;padding:24px 28px}
+    .intro h1{margin:0 0 6px;font-size:28px;color:#fff}
+    .intro p{margin:0;color:#f5d061}
+    .intro.hide{opacity:0;pointer-events:none;transition:opacity .4s ease}
+  </style>
+</head>
+<body>
+  <div id="intro" class="intro">
+    <div class="intro-card">
+      <h1>ريناد العمودي</h1>
+      <p>مرحبًا بك</p>
+    </div>
+  </div>
+  <div class="wrap">
+    <div class="hud">
+      <div class="stats">
+        <div class="badge best" id="bestBadge" style="display:none">أفضل نتيجة: <span id="best">0</span></div>
+      </div>
+      <div class="controls">
+        <button id="modeMatch" class="btn" aria-pressed="true">وضع المطابقة</button>
+        <button id="modeMerge" class="btn">وضع الدمج</button>
+        <button id="matchNewBtn" class="btn">جولة جديدة</button>
+        <button id="matchHintBtn" class="btn">تلميح</button>
+        <button id="newMergeBtn" class="btn" style="display:none">جولة جديدة (دمج)</button>
+      </div>
+    </div>
+    <div class="board">
+      <div id="mode-match" class="mode active">
+        <div class="match-wrap">
+          <div class="match-hud">
+            <div class="badge">النتيجة: <span id="matchScore">0</span></div>
+            <div class="badge">الوقت: <span id="matchTime">90</span>s</div>
+            <div class="badge">الجولة: <span id="matchRound">1</span></div>
+            <div class="badge">أخطاء: <span id="matchMistakes">0</span></div>
+            <div class="badge best">أفضل وقت: <span id="matchBest">—</span></div>
+          </div>
+          <div class="match-grid" id="matchGrid" aria-label="لوحة المطابقة"></div>
+        </div>
+        <div class="toast" id="matchToast"></div>
+      </div>
+      <div id="mode-merge" class="mode">
+        <div class="merge-wrap">
+          <div class="merge-hud">
+            <div class="badge">النقاط: <span id="mergeScore">0</span></div>
+            <div class="badge best">أفضل: <span id="mergeBest">0</span></div>
+            <div class="badge" id="mergeHint">الأسهم أو السحب للدمج</div>
+            <div class="merge-controls" style="display:flex;gap:6px;margin-inline-start:auto">
+              <button id="mvL" class="btn" aria-label="يسار">←</button>
+              <button id="mvU" class="btn" aria-label="أعلى">↑</button>
+              <button id="mvD" class="btn" aria-label="أسفل">↓</button>
+              <button id="mvR" class="btn" aria-label="يمين">→</button>
+            </div>
+          </div>
+          <div class="board-merge" id="mergeGrid" aria-label="لوحة دمج القيم"></div>
+        </div>
+        <div class="toast" id="mergeToast"></div>
+      </div>
+    </div>
+  </div>
+  <script>
+    const modeMatchBtn=document.getElementById("modeMatch");const modeMergeBtn=document.getElementById("modeMerge");
+    const modeMatch=document.getElementById("mode-match");const modeMerge=document.getElementById("mode-merge");
+    const bestBadge=document.getElementById("bestBadge");const bestEl=document.getElementById("best");
+    const newMergeBtn=document.getElementById("newMergeBtn");const matchNewBtn=document.getElementById("matchNewBtn");const matchHintBtn=document.getElementById("matchHintBtn");
+    const mergeGridEl=document.getElementById("mergeGrid");const mergeScoreEl=document.getElementById("mergeScore");const mergeBestEl=document.getElementById("mergeBest");const mergeToast=document.getElementById("mergeToast");
+    const matchGridEl=document.getElementById("matchGrid");const matchScoreEl=document.getElementById("matchScore");const matchTimeEl=document.getElementById("matchTime");const matchRoundEl=document.getElementById("matchRound");const matchMistakesEl=document.getElementById("matchMistakes");const matchBestEl=document.getElementById("matchBest");const matchToast=document.getElementById("matchToast");
+    let currentMode="match";
+    function activateMatch(){currentMode="match";modeMatch.classList.add("active");modeMerge.classList.remove("active");newMergeBtn.style.display="none";bestBadge.style.display="none";matchNewBtn.style.display="";matchHintBtn.style.display=""}
+    function activateMerge(){currentMode="merge";modeMerge.classList.add("active");modeMatch.classList.remove("active");newMergeBtn.style.display="";bestBadge.style.display="inline-flex";matchNewBtn.style.display="none";matchHintBtn.style.display="none"}
+    modeMatchBtn.addEventListener("click",()=>{activateMatch()});
+    modeMergeBtn.addEventListener("click",()=>{activateMerge();mergeNew()});
+    const labels={2:"نية طيبة",4:"ذِكر",8:"دعاء",16:"صدقة",32:"صلة رحم",64:"تسامح",128:"بر الوالدين",256:"قيام",512:"إطعام مسكين",1024:"إصلاح",2048:"بركة"};
+    let gridSize=4,hero={r:1,c:1,val:2},targets=[],mergeScore=0,mergeBest=Number(localStorage.getItem("mergeBest")||0);
+    function mergeNew(){hero={r:1,c:1,val:2};targets=randTargets(hero);mergeScore=0;mergeBest=Number(localStorage.getItem("mergeBest")||0);mergeScoreEl.textContent="0";mergeBestEl.textContent=String(mergeBest);renderGrid();toastMerge("حرّك الشريحة للاندماج بالقيمة المطابقة")}
+    function emptyCellsExcluding(ex){const cells=[];for(let r=0;r<gridSize;r++){for(let c=0;c<gridSize;c++){if(!(r===ex.r&&c===ex.c))cells.push({r,c})}}return cells}
+    function randTargets(heroPos){const cells=emptyCellsExcluding(heroPos);const picks=[];function pickCell(){const idx=Math.floor(Math.random()*cells.length);return cells.splice(idx,1)[0]}const t1=pickCell();picks.push({r:t1.r,c:t1.c,val:heroPos.val});const pool=[2,4,8,16,32,64].filter(v=>v!==heroPos.val);const t2=pickCell();picks.push({r:t2.r,c:t2.c,val:pool[Math.floor(Math.random()*pool.length)]});if(cells.length){const t3=pickCell();picks.push({r:t3.r,c:t3.c,val:pool[Math.floor(Math.random()*pool.length)]})}return picks}
+    function renderGrid(){mergeGridEl.innerHTML="";for(let r=0;r<gridSize;r++){for(let c=0;c<gridSize;c++){const d=document.createElement("div");let v=0;let cls="cell";if(r===hero.r&&c===hero.c){v=hero.val;cls+=" hero"}else{const t=targets.find(t=>t.r===r&&t.c===c);if(t){v=t.val;cls+=" target"}}d.className=cls;d.dataset.val=String(v);d.textContent=v?(labels[v]||String(v)):"";if(cls.includes("target")){d.style.background="linear-gradient(135deg,#fff,#f5d061)";d.style.color="#0b0f19"}mergeGridEl.appendChild(d)}}mergeScoreEl.textContent=String(mergeScore);if(mergeScore>mergeBest){mergeBest=mergeScore;localStorage.setItem("mergeBest",String(mergeBest));mergeBestEl.textContent=String(mergeBest);bestEl.textContent=String(mergeBest)}}
+    function getColor(v){if(!v)return"rgba(245,208,97,.08)";const m={2:"#fff",4:"#fef3c7",8:"#fde68a",16:"#fcd34d",32:"#fbbf24",64:"#f59e0b",128:"#f8e1a1",256:"#edd39a",512:"#e8c676",1024:"#f7d36e",2048:"#f5d061"};return m[v]||"#fca5a5"}
+    function moveHero(dr,dc){if(currentMode!=="merge")return;const nr=hero.r+dr,nc=hero.c+dc;if(nr<0||nr>=gridSize||nc<0||nc>=gridSize)return;hero.r=nr;hero.c=nc;const hit=targets.find(t=>t.r===hero.r&&t.c===hero.c);if(hit){if(hit.val===hero.val){hero.val*=2;mergeScore+=hero.val;targets=randTargets(hero);toastMerge("دمجت إلى "+(labels[hero.val]||hero.val));if(hero.val>=2048){toastMerge("مبارك الوصول إلى «بركة»")}}else{toastMerge("قيمة غير مطابقة");const others=emptyCellsExcluding(hero);const cell=others[Math.floor(Math.random()*others.length)];hit.r=cell.r;hit.c=cell.c}}renderGrid()}
+    let sx=0,sy=0;mergeGridEl.addEventListener("touchstart",e=>{const t=e.touches[0];sx=t.clientX;sy=t.clientY},{passive:true});
+    mergeGridEl.addEventListener("touchend",e=>{const dx=(e.changedTouches[0].clientX-sx);const dy=(e.changedTouches[0].clientY-sy);if(Math.abs(dx)>Math.abs(dy)){if(dx>20)moveHero(0,1);else if(dx<-20)moveHero(0,-1)}else{if(dy>20)moveHero(1,0);else if(dy<-20)moveHero(-1,0)}});
+    function toastMerge(msg){mergeToast.textContent=msg;mergeToast.classList.add("show");setTimeout(()=>mergeToast.classList.remove("show"),1800)}
+    newMergeBtn.addEventListener("click",()=>{mergeNew()});
+    addEventListener("keydown",e=>{if(currentMode==="merge"&&["ArrowLeft","ArrowRight","ArrowUp","ArrowDown"].includes(e.key)){e.preventDefault();if(e.key==="ArrowLeft")moveHero(0,-1);else if(e.key==="ArrowRight")moveHero(0,1);else if(e.key==="ArrowUp")moveHero(-1,0);else if(e.key==="ArrowDown")moveHero(1,0)}});
+    document.getElementById("mvL").addEventListener("click",()=>moveHero(0,-1));
+    document.getElementById("mvU").addEventListener("click",()=>moveHero(-1,0));
+    document.getElementById("mvD").addEventListener("click",()=>moveHero(1,0));
+    document.getElementById("mvR").addEventListener("click",()=>moveHero(0,1));
+    const matchValues=["صدقة","تلاوة","قيام","إفطار","بر","دعاء","ذكر","صلة","تبسّم","تسامح","إحسان","إصلاح"];
+    let matchDeck=[],matchLock=false,firstCard=null,matchScore=0,matchMistakes=0,matchRound=1,matchTime=90,matchTimer=null,matchBestTime=Number(localStorage.getItem("matchBestTime")||"0"),matchHintUsed=false;
+    function matchNew(){clearInterval(matchTimer);matchScore=0;matchMistakes=0;matchTime=90;matchHintUsed=false;matchRoundEl.textContent=String(matchRound);matchScoreEl.textContent="0";matchMistakesEl.textContent="0";matchTimeEl.textContent=String(matchTime);matchBestEl.textContent=matchBestTime?String(matchBestTime)+"s":"—";const pairs=8;const pick=shuffle([...matchValues]).slice(0,pairs);const cards=shuffle(pick.flatMap((v,i)=>[{id:i*2,label:v},{id:i*2+1,label:v}]));matchDeck=cards.map(c=>({label:c.label,matched:false,flipped:false,dom:null,id:c.id}));renderMatchGrid();matchTimer=setInterval(()=>{matchTime--;matchTimeEl.textContent=String(matchTime);if(matchTime<=0){clearInterval(matchTimer);toastMatch("انتهى الوقت — جولة جديدة");matchRound=1;}},1000)}
+    function renderMatchGrid(){matchGridEl.innerHTML="";matchDeck.forEach((card,idx)=>{const tile=document.createElement("div");tile.className="card-tile";tile.setAttribute("role","button");tile.tabIndex=0;const front=document.createElement("div");front.className="face front";front.textContent="🌙";const back=document.createElement("div");back.className="face back";back.textContent=card.label;tile.appendChild(front);tile.appendChild(back);card.dom=tile;tile.addEventListener("click",()=>flipCard(idx));if(card.flipped||card.matched)tile.classList.add("flipped");matchGridEl.appendChild(tile)})}
+    function flipCard(i){if(matchLock)return;const card=matchDeck[i];if(card.matched||card.flipped)return;card.flipped=true;card.dom.classList.add("flipped");if(!firstCard){firstCard=card;return}matchLock=true;setTimeout(()=>{if(firstCard.label===card.label){firstCard.matched=true;card.matched=true;matchScore+=10;matchScoreEl.textContent=String(matchScore);if(matchDeck.every(c=>c.matched)){clearInterval(matchTimer);if(!matchBestTime||matchTime>matchBestTime){matchBestTime=matchTime;localStorage.setItem("matchBestTime",String(matchBestTime))}toastMatch("أحسنت — اكتملت الجولة");matchRound++;matchNew()}matchLock=false;firstCard=null}else{firstCard.flipped=false;card.flipped=false;firstCard.dom.classList.remove("flipped");card.dom.classList.remove("flipped");matchMistakes++;matchMistakesEl.textContent=String(matchMistakes);matchLock=false;firstCard=null}},600)}
+    function shuffle(a){for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
+    function toastMatch(msg){matchToast.textContent=msg;matchToast.classList.add("show");setTimeout(()=>matchToast.classList.remove("show"),1800)}
+    matchNewBtn.addEventListener("click",()=>{matchNew()});
+    matchHintBtn.addEventListener("click",()=>{if(matchHintUsed)return;matchHintUsed=true;const hidden=matchDeck.filter(c=>!c.matched&&!c.flipped);shuffle(hidden).slice(0,2).forEach(c=>{c.flipped=true;c.dom.classList.add("flipped")});setTimeout(()=>{hidden.forEach(c=>{c.flipped=false;c.dom.classList.remove("flipped")})},800)});
+    const introEl=document.getElementById("intro");
+    function startGame(){activateMatch();matchNew();introEl.classList.add("hide");setTimeout(()=>{introEl.remove()},400)}
+    setTimeout(startGame,1800);
+    introEl.addEventListener("click",startGame);
+  </script>
+</body>
+</html>
